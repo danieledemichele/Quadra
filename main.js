@@ -270,10 +270,17 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
-  win.on('closed', () => { win = null; });
+  // Chiusa la finestra principale si esce sempre: la finestra nascosta per le immagini non deve tenere
+  // il processo in vita (altrimenti il lancio successivo trova la vecchia copia e si chiude senza mostrare nulla).
+  win.on('closed', () => {
+    win = null;
+    if (worker && !worker.isDestroyed()) worker.destroy();
+    app.quit();
+  });
 }
 
 app.on('second-instance', () => {
+  if (!win && app.isReady()) createWindow();
   if (win) {
     if (win.isMinimized()) win.restore();
     win.focus();
@@ -302,4 +309,5 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+app.on('will-quit', () => { if (worker && !worker.isDestroyed()) worker.destroy(); });
 app.on('before-quit', () => job?.controller.abort());
